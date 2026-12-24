@@ -1,6 +1,7 @@
 """Stage execution and release."""
 
 from __future__ import annotations
+from collections.abc import Callable
 import json
 import time
 from dataclasses import dataclass, asdict, replace
@@ -14,6 +15,14 @@ from .proposals import ProposalFactory
 from .resources import Cost, ExecutionStopped
 from .state import State, Package, canonical, freeze_tensors
 from .fitting import epoch_mode, stage_steps, epoch_seed, shuffled_batches
+
+
+@dataclass(frozen=True)
+class JointSearch:
+    """Full policy constructors scoped to a single stage."""
+    ridge: Callable
+    selector: Callable
+    factory: Callable
 
 
 @dataclass(frozen=True)
@@ -35,7 +44,7 @@ class Executor:
         self.backend, self.exchange, self.evaluator = backend, exchange, evaluator
         self.config, self.ledger = config, ledger
 
-    def run(self, proposal, parent, data):
+    def run(self, proposal, parent, data, *, add_trace=None):
         before = self.ledger.used["search"]
         start = time.perf_counter()
         token = "running:" + proposal.hash
@@ -53,6 +62,10 @@ class Executor:
             if proposal.add and proposal.add not in cache:
                 self.exchange.acquire(proposal.add, time.time())
             child = construct(parent, proposal, cache)
+            if add_trace is not None:
+                from .handoff import NEW_PEER_LOGIT, initialize_add
+                child = initialize_add(parent, child, proposal)
+                add_trace.update(peer=proposal.add, initial_logit=NEW_PEER_LOGIT)
             if self.config["ablation"] == "logit_reset" and proposal.kind != "import":
                 from .ablations import reset_mixing
                 child, reset_trace = reset_mixing(parent, child, proposal.kind)
@@ -259,6 +272,8 @@ def run_stage(
     evaluator=None,
     proposal_provider=None,
     owner="client0",
+    *,
+    joint_search: JointSearch | None = None,
 ):
     config = dict(config)
     config["randomization"] = {
@@ -284,8 +299,11 @@ def run_stage(
     evaluator = evaluator or EvaluationCache()
 
     encoder = make_encoder(config["features"])
-    ridge = Ridge(len(encoder.fields), config["ridge_lambda"])
-    selector = Selector(
+    make_ridge = Ridge if joint_search is None else joint_search.ridge
+    make_selector = Selector if joint_search is None else joint_search.selector
+    make_factory = ProposalFactory if joint_search is None else joint_search.factory
+    ridge = make_ridge(len(encoder.fields), config["ridge_lambda"])
+    selector = make_selector(
         config["cold_order"],
         config["type_order"],
         config["kappa"],
@@ -302,6 +320,12 @@ def run_stage(
     if config.get("adaptive_gain"):
         from .adaptive import OnlineScale
         selector.calibrator = OnlineScale()
+    if joint_search is not None:
+        if (config["ablation"] != "none" or config["method"] != "softcas"
+                or selector.calibrator is None):
+            raise ValueError("Joint candidate requires calibrated Full")
+        from .undo import Undo
+        selector.undo = Undo()
     gate = GainGuard() if config["ablation"] == "guarded_gain" else None
     selector.no_gap = config["ablation"] == "no_gap"
     for token in tuple(cache.pins):
@@ -382,7 +406,7 @@ def run_stage(
         return retain_on_failure(
             "initialization_failed", f"archive initialization: {exc}"
         )
-    factory = ProposalFactory(config, backend, exchange, retained)
+    factory = make_factory(config, backend, exchange, retained)
     executor = Executor(backend, exchange, evaluator, config, ledger)
     actions = []
     stop = "attempt_limit"
@@ -511,6 +535,7 @@ def run_stage(
             stop = "controller_budget"
             break
         parent = archive.items[a.parent]
+        champion_before = archive.champion_key
 
         record = {
             "attempt": len(actions) + 1,
@@ -536,8 +561,8 @@ def run_stage(
             "decision": reason,
             "estimate": asdict(a.estimate),
             "completion_reserve": asdict(feedback_reserve + close_reserve),
-            "champion_before": archive.champion.state.hash,
-            "champion_utility_before": archive.champion.utility,
+            "champion_before": champion_before,
+            "champion_utility_before": archive.items[champion_before].utility,
             "seed": a.seed,
             "add": a.add,
             "remove": a.remove,
@@ -561,7 +586,14 @@ def run_stage(
         config["_serial_phase"] = factory.phase
         if journal:
             journal.emit("before_attempt", **record)
-        result = executor.run(a, parent.state, data)
+        adjust_add = (
+            joint_search is not None and a.kind == "add"
+            and parent.from_stage_revision and parent.family == "configuration"
+        )
+        add_trace = {} if adjust_add else None
+        result = executor.run(a, parent.state, data, add_trace=add_trace)
+        if add_trace:
+            record["joint_add"] = add_trace
         if config["ablation"] == "logit_reset":
             record["logit_reset"] = result.reset_trace
         fit_used += result.fit_steps
@@ -570,9 +602,10 @@ def run_stage(
             config["_completed_fit_steps"] = fit_used
         utility = result.score - v0 if result.status == "complete" else parent.utility
         gain = utility - parent.utility if result.status == "complete" else 0.0
+        child_hash = a.parent
         if result.status == "complete":
             try:
-                archive.insert(
+                child_hash = archive.insert(
                     Scored(
                         result.state,
                         result.score,
@@ -594,8 +627,13 @@ def run_stage(
         feedback_before = ridge.flops
         ledger.unreserve("action_feedback")
         if selector.calibrator is not None:
-            chosen = next(x for x in selector.last_pool if x["proposal"] == a.hash)
+            chosen = next(x for x in selector.last_pool if x["proposal"] == record["proposal"])
             record["ridge_prediction"] = chosen["ridge_prediction"]
+            if joint_search is not None:
+                record["undo_corrected"] = chosen["undo_corrected"]
+                record["prediction_before_undo"] = chosen["prediction_before_undo"]
+                if result.status == "complete":
+                    selector.undo.observe(child_hash, a.kind, a.add, gain)
             if result.status == "complete":
                 selector.calibrator.observe(a.kind, record["ridge_prediction"], gain,
                                             parent.utility, a.add, a.remove)
@@ -619,7 +657,7 @@ def run_stage(
             meter="outer_product_operation_count",
         )
         record.update(
-            child=result.state.hash,
+            child=child_hash,
             child_utility=utility,
             score=result.score,
             gain=gain,
@@ -638,11 +676,11 @@ def run_stage(
             epoch_shuffle_seeds=list(result.epoch_seeds),
             archive_after=sorted(archive.items),
             child_retained=(
-                result.state.hash in archive.items
+                child_hash in archive.items
                 if result.status == "complete"
                 else None
             ),
-            champion_after=archive.champion.state.hash,
+            champion_after=archive.champion_key,
             feasibility=ledger.violations(),
         )
         actions.append(record)

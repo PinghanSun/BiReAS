@@ -35,12 +35,17 @@ class Archive:
         self.incumbent = incumbent.hash
         self.capacity, self.cache = capacity, cache
         self.state_store = state_store
-        self.items = {incumbent.hash: Scored(incumbent, ap, 0.0, "incumbent")}
+        self.items = {self.incumbent: Scored(incumbent, ap, 0.0, "incumbent")}
         self._pin()
 
     @property
+    def champion_key(self):
+        # Keys already hold the immutable state digest, including all tensors.
+        return min(self.items, key=lambda key: (-self.items[key].utility, key))
+
+    @property
     def champion(self):
-        return sorted(self.items.values(), key=lambda s: (-s.utility, s.state.hash))[0]
+        return self.items[self.champion_key]
 
     def _pin(self):
         self.cache.pin("archive", [k for s in self.items.values() for k in s.state.C])
@@ -48,37 +53,34 @@ class Archive:
             self.state_store.pin("archive", [s.state for s in self.items.values()])
 
     def insert(self, scored):
-        if scored.state.hash in self.items:
-            return
+        """Return the state digest even if the candidate falls outside capacity."""
+        key = scored.state.hash
+        if key in self.items:
+            return key
         previous = dict(self.items)
-        self.items[scored.state.hash] = scored
-        protected = {self.incumbent, self.champion.state.hash}
-        best = sorted(
-            (s for k, s in self.items.items() if k not in protected),
-            key=lambda s: (-s.utility, s.state.hash),
-        )
-        retain = protected | {
-            s.state.hash for s in best[: self.capacity - len(protected)]
-        }
-        self.items = {k: v for k, v in self.items.items() if k in retain}
+        self.items[key] = scored
+        if len(self.items) > self.capacity:
+            protected = {self.incumbent, self.champion_key}
+            best = sorted(
+                (k for k in self.items if k not in protected),
+                key=lambda k: (-self.items[k].utility, k),
+            )
+            retain = protected.union(best[: self.capacity - len(protected)])
+            self.items = {k: v for k, v in self.items.items() if k in retain}
         try:
             self._pin()
         except (RuntimeError, ValueError, KeyError, OSError):
             self.items = previous
             self._pin()
             raise
+        return key
 
     def parent(self, rng, family=None):
-        pool = sorted(
-            (
-                s
-                for s in self.items.values()
-                if family is None
-                or s.state.hash == self.incumbent
-                or s.family == family
-            ),
-            key=lambda s: s.state.hash,
-        )
+        # Preserve the hash order and the original two draws with replacement.
+        pool = [
+            self.items[k] for k in sorted(self.items)
+            if family is None or k == self.incumbent or self.items[k].family == family
+        ]
 
         pair = [rng.choice(pool), rng.choice(pool)]
         return sorted(pair, key=lambda s: (-s.utility, s.state.hash))[0]
@@ -313,6 +315,7 @@ class Selector:
         self.observed = set()
         self.median = None
         self.calibrator = None
+        self.undo = None
         self.no_gap = False
         self.local_fresh_offered = False
         self.cycle = 0
@@ -342,6 +345,11 @@ class Selector:
                 mu, support = self.median.predict(a.parent, a.kind)
                 if support and support % 2 == 0:
                     self.flops += 2
+            if self.undo is not None and not self.no_gain:
+                calibration["prediction_before_undo"] = mu
+                mu, hit = self.undo.correct(a.parent, a.kind, a.remove, mu)
+                calibration["undo_corrected"] = hit
+                self.flops += int(hit)
             J = priority(
                 0.0 if self.no_gap else archive.items[a.parent].utility,
                 0.0 if self.no_gap else archive.champion.utility,
