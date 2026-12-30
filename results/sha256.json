@@ -1,0 +1,12 @@
+{
+  "PlotCaps/Caps.csv": "725939de1724d0052bb00f101a8c4607f18c2749d87019f63d2e640491764365",
+  "PlotControls/controls.csv": "a5325500f101f2852fd968b1da50f0ffc530167781ac99690e244e3b90b572a9",
+  "PlotJetson/Jetson_RSS.csv": "180037848b9048c71917a411f73542e366bc245d7a7391f62098e01af61cde03",
+  "PlotJetson/Jetson_seeds.csv": "21bb581c81be631cac2379776b71c13f751f456f5b60aaf807aa0989efb4460b",
+  "PlotJetson/Jetson_summary.csv": "ee19db8dc57be11ac1b74d8e644f30dd7e8bfbe351c368b4bb2a7412e67fc9a4",
+  "PlotMAE/MAE.csv": "f2e75daef6fcb2be64d9e278eab75488fce892f71f354698a2e9fbb7430f688d",
+  "PlotS3/BDD100K_stage_summary.csv": "3630a3adb9777a6a9440cd15a7210fddb6f17f55782097d4edee44f4a1dbfa4a",
+  "PlotS3/revisits.csv": "b52aea0b2a110699fc5cd401be8cf54ee6d09e90e9f75e2f611bafc47bed800c",
+  "PlotS3/transfer.csv": "56bb0bd2a2894c095169977fe35f94c1f353fba4ee81f624a618760d8c7bf4ba",
+  "Sensitivity.csv": "7af1c42eb1db8797a9da132073599ba11e9cdceb1b132a7917ab9cb65eea2e1d"
+}

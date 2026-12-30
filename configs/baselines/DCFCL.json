@@ -1,0 +1,10 @@
+{
+  "name": "DCFCL",
+  "options": {
+    "learning_rate": 0.0001,
+    "local_steps": 100,
+    "distillation_weight": 0.2,
+    "temperature": 2.0,
+    "model_similarity_weight": 0.8
+  }
+}

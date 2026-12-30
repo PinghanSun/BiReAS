@@ -1,0 +1,105 @@
+"""Fixed, deterministic detector postprocessing without time-truncated NMS."""
+
+from __future__ import annotations
+import torch
+
+CONFIDENCE = 0.001
+
+
+def check_frozen_classes(head, labels, end2end=False):
+    """Detect permanently suppressed classes in a frozen YOLO detection head."""
+    scales = getattr(head, "one2one_cv3" if end2end else "cv3", None)
+    if not scales:
+        raise ValueError("Cannot verify the active YOLO classifier")
+    blocked = set(range(len(labels)))
+    for branch in scales:
+        layer = branch[-1]
+        if not isinstance(layer, torch.nn.Conv2d) or layer.out_channels != len(labels):
+            raise ValueError("Unexpected classifier projection for the frozen labels")
+        weights = layer.weight.detach().flatten(1)
+        if layer.bias is None:
+            blocked.clear()
+            continue
+        biases = layer.bias.detach()
+        if not torch.isfinite(weights).all() or not torch.isfinite(biases).all():
+            raise ValueError("Nonfinite frozen classifier parameters")
+        zero_rows = (weights == 0).all(dim=1)
+        low = biases.sigmoid() <= CONFIDENCE
+        blocked.intersection_update(torch.where(zero_rows & low)[0].tolist())
+    if blocked:
+        names = ", ".join(labels[i] for i in sorted(blocked))
+        raise ValueError(
+            f"Frozen classes cannot clear the detection threshold at any scale: {names}"
+        )
+
+
+def fixed_nms(boxes, scores, classes, iou_threshold, maximum):
+    if not len(boxes):
+        return torch.empty(0, dtype=torch.long, device=boxes.device)
+    order = torch.argsort(scores, descending=True, stable=True)
+    area = (boxes[:, 2:] - boxes[:, :2]).clamp(min=0).prod(1)
+    kept = []
+    while order.numel() and len(kept) < maximum:
+        current = order[0]
+        kept.append(current)
+        others = order[1:]
+        if not others.numel():
+            break
+        lower = torch.maximum(boxes[current, :2], boxes[others, :2])
+        upper = torch.minimum(boxes[current, 2:], boxes[others, 2:])
+        intersection = (upper - lower).clamp(min=0).prod(1)
+        iou = intersection / (area[current] + area[others] - intersection + 1e-7)
+        suppress = (iou > iou_threshold) & (classes[others] == classes[current])
+        order = others[~suppress]
+    return torch.stack(kept).long()
+
+
+def decode(
+    predictions,
+    classes,
+    end2end=False,
+    confidence=CONFIDENCE,
+    iou=0.7,
+    maximum=300,
+    maximum_candidates=30000,
+):
+    raw = predictions[0] if isinstance(predictions, (tuple, list)) else predictions
+    if end2end or raw.shape[-1] == 6:
+        if raw.ndim != 3 or raw.shape[-1] != 6:
+            raise ValueError("Expected end-to-end [batch, predictions, 6] output")
+        if not torch.isfinite(raw).all():
+            raise ValueError("Nonfinite detector output")
+        outputs = []
+        for values in raw:
+            # YOLO26 can return inverted corners. Do not turn these into boxes by
+            # swapping coordinates. Keep native scores and skip an extra NMS pass.
+            positive = (values[:, 2:4] > values[:, :2]).all(1)
+            values = values[positive & (values[:, 4] > confidence)]
+            order = torch.argsort(values[:, 4], descending=True, stable=True)[:maximum]
+            outputs.append(values[order])
+        return outputs
+    if raw.ndim != 3 or raw.shape[1] != 4 + classes:
+        raise ValueError("Pinned detector inference output contract changed")
+    outputs = []
+    for values in raw.transpose(1, 2):
+        scores, labels = values[:, 4:].max(1)
+        keep = scores > confidence
+        values, scores, labels = values[keep], scores[keep], labels[keep]
+        order = torch.argsort(scores, descending=True, stable=True)[:maximum_candidates]
+        values, scores, labels = values[order], scores[order], labels[order]
+        boxes = torch.cat(
+            (values[:, :2] - values[:, 2:4] / 2, values[:, :2] + values[:, 2:4] / 2),
+            dim=1,
+        )
+        selected = fixed_nms(boxes, scores, labels, iou, maximum)
+        outputs.append(
+            torch.cat(
+                (
+                    boxes[selected],
+                    scores[selected, None],
+                    labels[selected, None].float(),
+                ),
+                dim=1,
+            )
+        )
+    return outputs

@@ -1,0 +1,32 @@
+{
+  "method": "BiReAS",
+  "detector": "YOLOv8n",
+  "dataset": "ACDC",
+  "seed": 1001,
+  "client": "C1",
+  "stage": 4,
+  "file": "BiReAS-YOLOv8n-ACDC-s1001-C1-stage4.pt",
+  "sha256": "00b4df4ef7ae273f900c9e5b1bdc9d65e753e49c73879cc774d38cbc18d2d5e8",
+  "deployed_state": "b3f515a287e557b4d772250c5773d04d658a28c77e9d29e47872c2408c8d9e97",
+  "peer_packages": 3,
+  "selection": "Highest current-domain validation score among 12 completed trials in this client stage, then accepted by the deployment audit.",
+  "labels": [
+    "person",
+    "rider",
+    "car",
+    "truck",
+    "bus",
+    "train",
+    "motorcycle",
+    "bicycle"
+  ],
+  "input_size": 1280,
+  "ports": [
+    4,
+    6,
+    9,
+    15,
+    18,
+    21
+  ]
+}

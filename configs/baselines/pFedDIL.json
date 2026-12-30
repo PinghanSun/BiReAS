@@ -1,0 +1,10 @@
+{
+  "name": "pFedDIL",
+  "options": {
+    "threshold": 0.5,
+    "learning_rate": 0.0001,
+    "local_steps": 1,
+    "migration_weight": 1.0
+  },
+  "auxiliary": "clear_source_train"
+}

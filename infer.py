@@ -1,71 +1,72 @@
-"""Load the ACDC deployment and detect objects in one image."""
-import json
-import sys
-from pathlib import Path
-
+"""Load a BiReAS deployment or a source detector and detect objects in one image."""
+import argparse
 from hashlib import sha256
-from softcas.data import detection_record_batch
+import json
+from pathlib import Path
 import torch
 from PIL import Image
-from ultralytics.nn.tasks import DetectionModel
 
-from softcas.model import Assembly
-from softcas.postprocess import decode
-from softcas.state import Package, PortSpec, State
-
-WEIGHT = Path(__file__).with_name("acdc-01-c1-stage4.pt")
-PORTS = (4, 6, 9, 15, 18, 21)
+from bireas.data import detection_record_batch
+from bireas.checkpoints import bundled_path, load_predictor
+from bireas.detector_baselines import ARCHITECTURES
+from bireas.experiment_io import PORTS, WEIGHTS as WEIGHT
+from bireas.postprocess import decode
 
 
 def load(path=WEIGHT):
-    bundle = torch.load(path, map_location="cpu", weights_only=True)
-    state = State.read(bundle["state"], bundle["deployed"])
-    peers = {k: Package.read(v) for k, v in bundle["packages"].items()}
-    if set(peers) != set(state.C) or any(v.hash != k for k, v in peers.items()):
-        raise ValueError("Peer dependency mismatch")
-    # Preserve the source detector's 80-channel classification branches.
-    base = DetectionModel("yolov8n.yaml", nc=80, verbose=False)
-    base.model[9].cv1.act = torch.nn.SiLU(inplace=True)
-    head = base.model[-1]
-    labels = bundle["labels"]
-    head.nc = len(labels)
-    head.no = head.reg_max * 4 + head.nc
-    for branch in head.cv3:
-        branch[-1] = torch.nn.Conv2d(branch[-1].in_channels, head.nc, 1)
-    base.names = dict(enumerate(labels))
-    base.yaml["nc"] = head.nc
-    base.load_state_dict(bundle["detector"], strict=True)
-    specs = [PortSpec(**spec) for spec in bundle["specs"]]
-    model = Assembly(base.eval(), [f"model.{i}" for i in PORTS],
-                     specs, state, peers, 0, "import")
-    return model.eval(), labels
+    return load_predictor(path)
 
 
-def prepare(path):
+def prepare(path, image_size=1280):
     with Image.open(path) as source:
         image = source.convert("RGB")
-    scale = 1280 / max(image.size)
+    scale = image_size / max(image.size)
     size = tuple(round(d * scale) for d in image.size)
-    offset = tuple((1280 - d) // 2 for d in size)
+    offset = tuple((image_size - d) // 2 for d in size)
     path = Path(path).resolve()
     record = dict(image=str(path), image_sha256=sha256(path.read_bytes()).hexdigest(), boxes=[])
-    tensor = detection_record_batch(record, path.parent, 1280)["img"]
+    tensor = detection_record_batch(record, path.parent, image_size)["img"]
     return tensor, (size[0]/image.width, size[1]/image.height), offset, image.size
 
 
 @torch.no_grad()
-def predict(path, confidence=0.25):
-    model, labels = load()
-    x, scale, offset, size = prepare(path)
-    boxes = decode(model(x), len(labels), confidence=confidence)[0]
+def predict(path, confidence=0.25, *, weights=WEIGHT):
+    if not 0.0 < confidence <= 1.0:
+        raise ValueError("Confidence must be in (0, 1].")
+    model, labels = load(weights)
+    x, scale, offset, size = prepare(path, model.input_size)
+    boxes = decode(model(x), len(labels), end2end=model.end2end, confidence=confidence)[0]
     results = []
     for row in boxes.tolist():
         xyxy = [min(size[i % 2], max(0, (v - offset[i % 2]) / scale[i % 2]))
                 for i, v in enumerate(row[:4])]
+        if model.end2end and (xyxy[2] <= xyxy[0] or xyxy[3] <= xyxy[1]):
+            continue
         results.append(dict(label=labels[int(row[5])], score=row[4], xyxy=xyxy))
     return results
 
 
-if __name__ == "__main__":
-    print(json.dumps(predict(sys.argv[1]), indent=2))
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("image", type=Path, help="Path to an input image")
+    choice = parser.add_mutually_exclusive_group()
+    choice.add_argument("--weights", type=Path, help="Deployment or source bundle")
+    choice.add_argument("--detector", choices=ARCHITECTURES, default="YOLOv8n",
+                        help="Default YOLOv8n deployment. Use --weights for locally trained detectors")
+    parser.add_argument("--confidence", type=float, default=0.25)
+    args = parser.parse_args()
+    args.weights = args.weights or bundled_path(args.detector)
+    if not args.image.is_file():
+        parser.error(f"Image does not exist: {args.image}")
+    if not args.weights.is_file():
+        if args.detector != "YOLOv8n":
+            parser.error("Run train_source.py and use --weights <output>/best.pt for inference.")
+        parser.error(f"Missing detector weights: {args.weights}")
+    if not 0.0 < args.confidence <= 1.0:
+        parser.error("--confidence must be in (0, 1]")
+    print(json.dumps(predict(args.image, args.confidence, weights=args.weights),
+                     indent=2, allow_nan=False))
 
+
+if __name__ == "__main__":
+    main()

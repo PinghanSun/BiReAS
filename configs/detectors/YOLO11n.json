@@ -1,0 +1,63 @@
+{
+  "schema": "bireas.detector-profile.v1",
+  "detector": "YOLO11n",
+  "weights": "BiReAS-YOLO11n-SOURCE-supervised.pt",
+  "modules": [
+    4,
+    6,
+    10,
+    16,
+    19,
+    22
+  ],
+  "channels": [
+    128,
+    128,
+    256,
+    64,
+    128,
+    256
+  ],
+  "strides": [
+    8,
+    16,
+    32,
+    8,
+    16,
+    32
+  ],
+  "end2end": false,
+  "coco": {
+    "file": "yolo11n.pt",
+    "url": "https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo11n.pt",
+    "sha256": "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1"
+  },
+  "source": {
+    "recipe": "native",
+    "seed": 9001,
+    "threads": 1,
+    "image_size": 640,
+    "batch_size": 8,
+    "epochs": 10,
+    "validation_batch_size": 1,
+    "optimizer": "AdamW",
+    "lr": 0.0001,
+    "weight_decay": 0,
+    "betas": [
+      0.9,
+      0.999
+    ],
+    "epsilon": 1e-08,
+    "expected_transfer": 2560305
+  },
+  "selection": {
+    "split": "SOURCE_VAL",
+    "metric": "AP50_95",
+    "best_epoch": 5,
+    "best_update": 1350,
+    "total_updates": 2700,
+    "score": 0.18217857827775996,
+    "checkpoint_sha256": "f234da0722d768ae4073ed2b1dd33e5186f9666a3b7d4b5e4af94e1082ae69e5",
+    "original_device": "cuda:0"
+  }
+}

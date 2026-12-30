@@ -1,0 +1,5 @@
+{
+  "name": "NASOnly",
+  "method": "bireas",
+  "ablation": "nas_only"
+}

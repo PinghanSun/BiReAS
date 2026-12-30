@@ -1,0 +1,5 @@
+{
+  "name": "HardSelection",
+  "method": "bireas",
+  "ablation": "discrete"
+}

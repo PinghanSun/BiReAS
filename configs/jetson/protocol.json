@@ -1,0 +1,63 @@
+{
+  "source": "V2.2 ab359ba Supplementary S6 and PlotJetson/Jetson_seeds.csv",
+  "devices": 4,
+  "hardware": "Jetson Orin Nano 8 GB",
+  "precision": "FP32",
+  "image_size": 640,
+  "train_batch": 8,
+  "inference_batch": 1,
+  "methods": [
+    "BiReAS",
+    "Serial"
+  ],
+  "seeds": [
+    1001,
+    1002,
+    1003,
+    1004,
+    1005,
+    1006,
+    1007,
+    1008
+  ],
+  "stage_seconds": {
+    "ACDC": {
+      "tight": 50,
+      "standard": 70
+    },
+    "ControlledFog": {
+      "tight": 165,
+      "standard": 230
+    }
+  },
+  "time_budget": [
+    "training",
+    "validation"
+  ],
+  "latency": {
+    "sessions": 3,
+    "warmup": 50,
+    "timed_requests": 200,
+    "exclude": "image decoding",
+    "include": [
+      "preprocessing",
+      "transfer",
+      "inference",
+      "postprocessing"
+    ],
+    "aggregation": "Average session and client medians and P95 separately within each seed."
+  },
+  "schema": "bireas.jetson.v1",
+  "detector": "YOLOv8n",
+  "device": "cuda:0",
+  "family": "jetson_orin",
+  "stages": 4,
+  "threads": 2,
+  "timeout": 3600,
+  "device_limits": {
+    "cuda_peak_allocated_bytes": 6442450944,
+    "peak_process_ram_bytes": 6442450944,
+    "deployed_tensor_bytes": 134217728
+  },
+  "minimum_free_bytes": 268435456
+}

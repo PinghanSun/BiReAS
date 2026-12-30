@@ -1,0 +1,36 @@
+{
+  "detector": "YOLO26n",
+  "file": "BiReAS-YOLO26n-SOURCE-supervised.pt",
+  "sha256": "51224213afa12c9973398be275e03875f6ee2af361b66653fe6faa96962a274e",
+  "tensor_sha256": "1fcbb1eb7e128064c32c9a3788336c3a6b84b991463a51177e2f344eaeb84666",
+  "type": "source_detector",
+  "labels": [
+    "person",
+    "rider",
+    "car",
+    "truck",
+    "bus",
+    "train",
+    "motorcycle",
+    "bicycle"
+  ],
+  "ports": [
+    4,
+    6,
+    10,
+    16,
+    19,
+    22
+  ],
+  "selection": {
+    "split": "SOURCE_VAL",
+    "metric": "AP50_95",
+    "best_epoch": 3,
+    "best_update": 810,
+    "total_updates": 2700,
+    "score": 0.1574583665424293,
+    "checkpoint_sha256": "c4bb506889e18258ef55da8605ac5c90bbcaef840f8f49a51086be447aa133ee",
+    "original_device": "cuda:0"
+  },
+  "profile": "configs/detectors/YOLO26n.json"
+}

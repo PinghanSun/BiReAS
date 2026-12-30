@@ -1,0 +1,5 @@
+{
+  "name": "LocalSearch",
+  "method": "local_nas_hpo",
+  "ablation": "none"
+}

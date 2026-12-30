@@ -1,0 +1,9 @@
+{
+  "name": "ConfigToPeer",
+  "method": "bireas",
+  "ablation": "config_to_peer",
+  "handoff": {
+    "source": "configuration",
+    "target": "collaboration"
+  }
+}

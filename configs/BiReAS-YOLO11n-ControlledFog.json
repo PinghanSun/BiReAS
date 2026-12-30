@@ -1,0 +1,245 @@
+{
+  "ablation": "none",
+  "adaptive_gain": true,
+  "archive_capacity": 8,
+  "archive_truncation": "utility_hash",
+  "attempts": 16,
+  "audit_epsilon": 0.0,
+  "beta_lr": 0.003,
+  "beta_steps": 2,
+  "budgets": {
+    "release": {
+      "B": 33554432,
+      "E": 0,
+      "F": 1e+17,
+      "W": 14400
+    },
+    "search": {
+      "B": 33554432,
+      "E": 17,
+      "F": 1e+17,
+      "W": 14400
+    }
+  },
+  "cache_bytes": 134217728,
+  "calibration": {
+    "admission_safety": {
+      "F": 1.2,
+      "W": 1.5
+    },
+    "repeats": 3
+  },
+  "cold_order": [
+    "configuration",
+    "cached",
+    "acquisition",
+    "import"
+  ],
+  "compact_search": false,
+  "contact_quota": 1000000,
+  "deployment": {
+    "mode": "local_audit"
+  },
+  "device_limits": {
+    "cuda_peak_allocated_bytes": 10737418240,
+    "deployed_tensor_bytes": 134217728,
+    "peak_process_ram_bytes": 25769803776
+  },
+  "estimates": {
+    "control_bytes": 64,
+    "evaluation_F": 1000000,
+    "evaluation_W": 0.1,
+    "step_F": 2000000,
+    "step_W": 0.1
+  },
+  "evaluation_batch_size": 1,
+  "features": {
+    "fields": [
+      "bias",
+      "type_configuration",
+      "type_cached",
+      "type_acquisition",
+      "type_import",
+      "kind_fresh",
+      "kind_refine",
+      "kind_add",
+      "kind_remove",
+      "kind_replace",
+      "kind_import",
+      "kind_discrete",
+      "parent_utility",
+      "members",
+      "beta_sum",
+      "fit_steps",
+      "fidelity",
+      "package_bytes",
+      "package_missing",
+      "local_ports",
+      "ratio",
+      "remaining_F",
+      "remaining_E",
+      "remaining_B",
+      "remaining_W"
+    ],
+    "scales": {
+      "beta_sum": 1,
+      "bias": 1,
+      "fidelity": 1,
+      "fit_steps": 10,
+      "kind_add": 1,
+      "kind_discrete": 1,
+      "kind_fresh": 1,
+      "kind_import": 1,
+      "kind_refine": 1,
+      "kind_remove": 1,
+      "kind_replace": 1,
+      "local_ports": 1,
+      "members": 1,
+      "package_bytes": 10000,
+      "package_missing": 1,
+      "parent_utility": 1,
+      "ratio": 1,
+      "remaining_B": 33554432,
+      "remaining_E": 17,
+      "remaining_F": 1e+17,
+      "remaining_W": 14400,
+      "type_acquisition": 1,
+      "type_cached": 1,
+      "type_configuration": 1,
+      "type_import": 1
+    }
+  },
+  "fit_batch_size": 4,
+  "fitting": {
+    "local_epochs": 8,
+    "receiving_epochs": 4,
+    "stage_epochs": 100,
+    "unit": "epochs"
+  },
+  "fixed": {
+    "lr": 0.0001,
+    "mask": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "ratio": 0.125,
+    "residual": 0.001
+  },
+  "flop_meter": "scalar_ops_mac2_v1",
+  "fog_lr_scale": 1.0,
+  "kappa": 0.01,
+  "max_external_paths": 12,
+  "meter": {
+    "enforce_F": true,
+    "overrides": {},
+    "strict": false
+  },
+  "method": "bireas",
+  "offline_budget": {
+    "B": 10737418240,
+    "E": 0,
+    "F": 100000000000000,
+    "W": 86400
+  },
+  "optimizer": {
+    "betas": [
+      0.9,
+      0.999
+    ],
+    "eps": 1e-08,
+    "momentum": 0.0,
+    "name": "AdamW",
+    "weight_decay": 0
+  },
+  "phi_steps": 2,
+  "priority_epsilon": 0.001,
+  "proposal_protocol": "native_epochs",
+  "proposals_per_type": 3,
+  "purpose": "STANDARD",
+  "qualification_repeats": 200,
+  "randomization": {
+    "dataset": "ControlledFog",
+    "detector": "YOLO11n"
+  },
+  "remote_timeout_seconds": 1800,
+  "report_measurement_sessions": 3,
+  "residual_epsilon": 1e-08,
+  "retained_checkpoints": 8,
+  "ridge_lambda": 1,
+  "round_budget": null,
+  "runtime": {
+    "allow_tf32": false,
+    "channels_last": false,
+    "deterministic": true,
+    "device": "cuda:0",
+    "family": "desktop",
+    "precision": "float32",
+    "seed": 1001
+  },
+  "seed": 1001,
+  "serial": {
+    "attempt_fraction": 0.5,
+    "fraction": 0.5,
+    "order": [
+      "configuration",
+      "collaboration"
+    ]
+  },
+  "serving_budget": {
+    "B": 1073741824,
+    "E": 0,
+    "F": 1000000000000,
+    "W": 7200
+  },
+  "storage": {
+    "cache_bytes": 134217728,
+    "checkpoint_bytes": 536870912,
+    "transient_bytes": 268435456
+  },
+  "switch_margin": 0.0,
+  "tournament_tie": "hash",
+  "transport": {
+    "base_port": 18760,
+    "bind": "127.0.0.1",
+    "connect_host": "127.0.0.1",
+    "source_payload_quota": 1073741824,
+    "timeout_seconds": 15,
+    "token_env": "BIREAS_PEER_TOKEN"
+  },
+  "type_order": [
+    "configuration",
+    "cached",
+    "acquisition",
+    "import"
+  ],
+  "working_memory": {
+    "cuda_bytes": 10737418240,
+    "minimum_free_bytes": 0,
+    "process_bytes": 25769803776
+  },
+  "protocol": {
+    "version": "V2.2",
+    "seeds": [
+      1001,
+      1002,
+      1003,
+      1004,
+      1005
+    ],
+    "stages": 4,
+    "image_size": 1280,
+    "partitions": [
+      "frozen",
+      "uniform",
+      "dirichlet-0.1",
+      "dirichlet-0.3",
+      "dirichlet-0.5",
+      "dirichlet-0.7",
+      "dirichlet-1"
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "nodes": {
+    "C1": {
+      "ssh": "orin1",
+      "host": "SET_C1_PRIVATE_IP",
+      "port": 18760
+    },
+    "C2": {
+      "ssh": "orin2",
+      "host": "SET_C2_PRIVATE_IP",
+      "port": 18760
+    },
+    "C3": {
+      "ssh": "orin3",
+      "host": "SET_C3_PRIVATE_IP",
+      "port": 18760
+    },
+    "C4": {
+      "ssh": "orin4",
+      "host": "SET_C4_PRIVATE_IP",
+      "port": 18760
+    }
+  },
+  "project": "/opt/BiReAS",
+  "python": "/opt/venv/bin/python",
+  "train": "/data/acdc-train/train.json",
+  "shared": "/mnt/bireas/runs"
+}
