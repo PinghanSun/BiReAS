@@ -325,8 +325,6 @@ def run_stage(
         if (config["ablation"] not in JOINT_ABLATIONS or config["method"] != "bireas"
                 or selector.calibrator is None):
             raise ValueError("Joint candidate requires calibrated Full")
-        from .undo import Undo
-        selector.undo = Undo()
     gate = GainGuard() if config["ablation"] == "guarded_gain" else None
     selector.no_gap = config["ablation"] == "no_gap"
     for token in tuple(cache.pins):
@@ -630,11 +628,6 @@ def run_stage(
         if selector.calibrator is not None:
             chosen = next(x for x in selector.last_pool if x["proposal"] == record["proposal"])
             record["ridge_prediction"] = chosen["ridge_prediction"]
-            if joint_search is not None and not selector.no_gain:
-                record["undo_corrected"] = chosen["undo_corrected"]
-                record["prediction_before_undo"] = chosen["prediction_before_undo"]
-                if result.status == "complete":
-                    selector.undo.observe(child_hash, a.kind, a.add, gain)
             if result.status == "complete":
                 selector.calibrator.observe(a.kind, record["ridge_prediction"], gain,
                                             parent.utility, a.add, a.remove)

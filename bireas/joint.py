@@ -31,7 +31,7 @@ def run_stage(backend, incumbent, data, cache, exchange, ledger, config,
         selector=partial(bireas_search.SearchSelector, policy=policy, report=report),
         factory=partial(bireas_search.SearchFactory, policy=policy, report=report),
     )
-    report(dict(event="joint_policy", name="full_cp_undo_v1", ablation=config["ablation"],
+    report(dict(event="joint_policy", name="full_cp_weighted_v2", ablation=config["ablation"],
                 attempts=config["attempts"], example=config.get("example_profile", False),
                 client=data.D.client, stage=data.D.stage))
     return engine.run_stage(

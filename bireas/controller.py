@@ -315,7 +315,6 @@ class Selector:
         self.observed = set()
         self.median = None
         self.calibrator = None
-        self.undo = None
         self.no_gap = False
         self.local_fresh_offered = False
         self.cycle = 0
@@ -345,11 +344,6 @@ class Selector:
                 mu, support = self.median.predict(a.parent, a.kind)
                 if support and support % 2 == 0:
                     self.flops += 2
-            if self.undo is not None and not self.no_gain:
-                calibration["prediction_before_undo"] = mu
-                mu, hit = self.undo.correct(a.parent, a.kind, a.remove, mu)
-                calibration["undo_corrected"] = hit
-                self.flops += int(hit)
             J = priority(
                 0.0 if self.no_gap else archive.items[a.parent].utility,
                 0.0 if self.no_gap else archive.champion.utility,
